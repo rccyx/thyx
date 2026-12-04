@@ -44,7 +44,6 @@ jobs:
           out="$(readlink -f result)"
 
           test -f "${out}/share/sddm/themes/thyx/metadata.desktop"
-          test -f "${out}/share/sddm/themes/thyx/theme.conf"
           test -f "${out}/share/sddm/themes/thyx/src/Main.qml"
 
           test -d "${out}/share/sddm/themes/thyx/backgrounds"

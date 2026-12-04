@@ -154,7 +154,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          bash ./scripts/install --yes
+          bash ./package/install --yes
 
       - name: verify installed theme artifacts
         shell: bash
@@ -163,7 +163,6 @@ jobs:
 
           test -d /usr/share/sddm/themes/thyx
           test -f /usr/share/sddm/themes/thyx/metadata.desktop
-          test -f /usr/share/sddm/themes/thyx/theme.conf
           test -f /usr/share/sddm/themes/thyx/src/Main.qml
           test -f /etc/sddm.conf
 
@@ -226,7 +225,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          bash ./scripts/uninstall --yes
+          bash ./package/uninstall --yes
 
       - name: verify uninstalled theme artifacts
         shell: bash
@@ -260,7 +259,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          bash ./scripts/install --yes
+          bash ./package/install --yes
 
       - name: verify backup restore install
         shell: bash
@@ -269,7 +268,6 @@ jobs:
 
           test -d /usr/share/sddm/themes/thyx
           test -f /usr/share/sddm/themes/thyx/metadata.desktop
-          test -f /usr/share/sddm/themes/thyx/theme.conf
           test -f /usr/share/sddm/themes/thyx/src/Main.qml
           test -f /etc/sddm.conf
           test -f /etc/sddm.conf.thyx-back
@@ -282,7 +280,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          bash ./scripts/uninstall --yes
+          bash ./package/uninstall --yes
 
       - name: verify backup restore uninstall
         shell: bash

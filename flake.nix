@@ -46,9 +46,10 @@
           package = package;
 
           nixos-module = pkgs.runCommand "thyx-nixos-module-check" { } ''
+            theme_dir="${package}/share/sddm/themes/thyx"
+            config_file="$(sed -n 's/^ConfigFile=//p' "$theme_dir/metadata.desktop")"
             test "${moduleEval.config.services.displayManager.sddm.theme}" = "thyx"
-            test -e "${package}/share/sddm/themes/thyx/metadata.desktop"
-            test -e "${package}/share/sddm/themes/thyx/theme.conf"
+            test -f "$theme_dir/$config_file"
             test -e "${package}/share/sddm/themes/thyx/src/Main.qml"
             test -e "${package}/share/sddm/themes/thyx/backgrounds/cinder.mp4"
             test -e "${package}/share/sddm/themes/thyx/presets/cinder.conf"
@@ -73,10 +74,14 @@
             };
 
             testScript = ''
+              import shlex
+
               machine.wait_for_unit("multi-user.target")
 
-              machine.succeed("test -f /run/current-system/sw/share/sddm/themes/thyx/metadata.desktop")
-              machine.succeed("test -f /run/current-system/sw/share/sddm/themes/thyx/theme.conf")
+              theme_dir = "/run/current-system/sw/share/sddm/themes/thyx"
+              config_file = machine.succeed(f"sed -n 's/^ConfigFile=//p' {theme_dir}/metadata.desktop").strip()
+              config_path = f"{theme_dir}/{config_file}"
+              machine.succeed(f"test -f {shlex.quote(config_path)}")
               machine.succeed("test -f /run/current-system/sw/share/sddm/themes/thyx/src/Main.qml")
               machine.succeed("test -f /run/current-system/sw/share/sddm/themes/thyx/backgrounds/cinder.mp4")
               machine.succeed("test -f /run/current-system/sw/share/sddm/themes/thyx/presets/cinder.conf")
@@ -88,7 +93,8 @@
               machine.succeed("command -v sddm-greeter-qt6 || command -v sddm-greeter")
 
               machine.wait_until_succeeds("systemctl is-active display-manager.service")
-              machine.wait_until_succeeds("journalctl -b --no-pager | grep -F 'Loading theme configuration from \"/run/current-system/sw/share/sddm/themes/thyx/theme.conf\"'")
+              config_log = f'Loading theme configuration from "{config_path}"'
+              machine.wait_until_succeeds(f"journalctl -b --no-pager | grep -F {shlex.quote(config_log)}")
               machine.wait_until_succeeds("journalctl -b --no-pager | grep -F 'Loading file:///run/current-system/sw/share/sddm/themes/thyx/src/Main.qml'")
             '';
           };

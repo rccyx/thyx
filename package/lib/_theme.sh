@@ -7,23 +7,19 @@ _thyx_source_has_fonts() {
   find -L "${fonts_src}" -type f \( -iname '*.otf' -o -iname '*.ttf' \) -print -quit | grep -q .
 }
 
-_thyx_make_live_config_user_writable() {
-  local theme_conf="${THYX_THEME_DST}/theme.conf"
-
-  [ -f "${theme_conf}" ] || return 0
-  [ -n "${SUDO_UID:-}" ] || return 0
-  [ -n "${SUDO_GID:-}" ] || return 0
-  [ "${SUDO_UID}" != "0" ] || return 0
-
-  _thyx_run chown "${SUDO_UID}:${SUDO_GID}" -- "${theme_conf}"
-}
-
 _thyx_remove_theme_staging() {
   _thyx_remove_one "${THYX_THEME_STAGE}"
   _thyx_remove_one "${THYX_THEME_PREVIOUS}"
 }
 
 _thyx_install_theme_atomic() {
+  local uid="${EUID}" gid
+  gid="$(id -g)"
+  if [[ "${uid}" == 0 ]]; then
+    uid="${SUDO_UID:-${uid}}"
+    gid="${SUDO_GID:-${gid}}"
+  fi
+
   _thyx_step "theme"
   _thyx_validate_repo_tree "${THYX_REPO_DIR}"
 
@@ -32,6 +28,8 @@ _thyx_install_theme_atomic() {
   _thyx_run mkdir -p -- "${THYX_THEME_STAGE}"
 
   _thyx_run rsync -a --delete \
+    --chown="${uid}:${gid}" \
+    --chmod=Du+rwx,Fu+rw \
     --exclude '.git/' \
     --exclude '.github/' \
     --exclude 'assets/' \
@@ -59,7 +57,6 @@ _thyx_install_theme_atomic() {
     return 1
   fi
 
-  _thyx_make_live_config_user_writable
   _thyx_remove_one "${THYX_THEME_PREVIOUS}"
   _thyx_ok "theme installed"
 }

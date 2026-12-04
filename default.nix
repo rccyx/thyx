@@ -23,7 +23,6 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$theme_dir" "$font_dir" "$license_dir"
 
     install -Dm0644 metadata.desktop "$theme_dir/metadata.desktop"
-    install -Dm0644 theme.conf "$theme_dir/theme.conf"
 
     cp -r backgrounds "$theme_dir/backgrounds"
     cp -r icons "$theme_dir/icons"

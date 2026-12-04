@@ -54,7 +54,7 @@ When SDDM runs a theme, these are the core files it'll need:
 | file               | role                                                      |
 | ------------------ | --------------------------------------------------------- |
 | `metadata.desktop` | Tells SDDM the theme name, main QML file, and config file |
-| `theme.conf`       | Theme settings and configuration values                   |
+| `presets/*.conf`   | Theme settings selected by `ConfigFile` in the metadata  |
 | `Main.qml`         | Main login screen interface code                          |
 
 This QML code executes inside the SDDM greeter environment. It needs system-readable files, system-wide fonts, and the proper Qt runtime modules installed on your machine.
@@ -181,7 +181,7 @@ The atuo setup requires sudo rights because it writes to system paths.
 | ---------------------------------------------- | ----------------------------------------- |
 | `/usr/share/sddm/themes/thyx`                  | Active SDDM theme folder                  |
 | `/usr/share/sddm/themes/thyx/metadata.desktop` | Configuration metadata for SDDM           |
-| `/usr/share/sddm/themes/thyx/theme.conf`       | Theme configuration settings              |
+| `/usr/share/sddm/themes/thyx/presets/`        | Theme configuration files                 |
 | `/usr/share/sddm/themes/thyx/src/Main.qml`     | Core QML interface code                   |
 | `/usr/share/sddm/themes/.thyx.stage`           | Temporary staging area for installs       |
 | `/usr/share/sddm/themes/.thyx.previous`        | Temporary fallback folder during upgrades |

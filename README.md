@@ -287,20 +287,12 @@ Close the window when done (your compositor’s normal close shortcut, for examp
 
 ## Configuration guide
 
-All settings are in `theme.conf`. Edit, preview, repeat.
+### Switching presets
 
-### Using a preset
+In `/usr/share/sddm/themes/thyx/metadata.desktop`, set `ConfigFile` to the preset you want.
 
-From `/usr/share/sddm/themes/thyx`, copy any preset config from `presets/` over the main `theme.conf`.
-
-```bash
-cp presets/malachite.conf theme.conf
-```
-
-Preview it
-
-```bash
-bash ./package/preview
+```ini
+ConfigFile=presets/malachite.conf
 ```
 
 When satisfied, restart SDDM
@@ -313,15 +305,13 @@ Or reboot to take effect.
 
 ### Creating your own
 
-You can create custom presets by duplicating an existing preset and modifying it.
+You can create a custom preset by duplicating an existing preset and modifying it.
 
 ```bash
 cp presets/gilded.conf presets/my-custom.conf
-cp presets/my-custom.conf theme.conf
-bash ./package/preview
 ```
 
-Edit freely, keep as many presets as you want, and swap them by copying into `theme.conf`.
+Edit `presets/my-custom.conf` and set `ConfigFile=presets/my-custom.conf` in `metadata.desktop`.
 
 > [!TIP]
 > You can wire a shell function or keybinds to switch presets instantly. I personally use `Alt + R` to rotate the login with matching [desktop](https://github.com/rccyx/osyx) themes.
@@ -330,7 +320,7 @@ Edit freely, keep as many presets as you want, and swap them by copying into `th
 
 Ships with **Plus Jakarta Sans**, and the installer installs it system wide for SDDM.
 
-The `Font` setting in `theme.conf` must match the font family name exactly as your system registers it.
+The `Font` setting in the active preset must match the font family name exactly as your system registers it.
 
 ```ini
 Font="Plus Jakarta Sans"
