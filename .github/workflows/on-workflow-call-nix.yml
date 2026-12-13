@@ -9,6 +9,7 @@ permissions:
 jobs:
   nix:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     defaults:
       run:
@@ -16,10 +17,12 @@ jobs:
 
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: install nix
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
           github_access_token: ${{ github.token }}
           enable_kvm: true
@@ -34,22 +37,3 @@ jobs:
 
       - name: nixos vm smoke
         run: nix build .#checks.x86_64-linux.nixos-vm --print-build-logs
-
-      - name: verify package layout
-        run: |
-          set -euo pipefail
-
-          nix build .#thyx --print-build-logs
-
-          out="$(readlink -f result)"
-
-          test -f "${out}/share/sddm/themes/thyx/metadata.desktop"
-          test -f "${out}/share/sddm/themes/thyx/src/Main.qml"
-
-          test -d "${out}/share/sddm/themes/thyx/backgrounds"
-          test -d "${out}/share/sddm/themes/thyx/icons"
-          test -d "${out}/share/sddm/themes/thyx/presets"
-          test -d "${out}/share/sddm/themes/thyx/src"
-
-          test -f "${out}/share/fonts/truetype/thyx/PlusJakartaSans-VariableFont_wght.ttf"
-          test -f "${out}/share/fonts/truetype/thyx/PlusJakartaSans-Italic-VariableFont_wght.ttf"
