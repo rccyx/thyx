@@ -30,9 +30,7 @@
 
 ## Presets
 
-Ships with 7 total full visual systems.
-
-6 static, and 1 dynamic.
+Ships with 16 presets, 14 static and 2 dynamic.
 
 Each one is a complete [preset](/presets/) with its own palette and [background](/backgrounds/).
 
@@ -129,7 +127,7 @@ That's it.
 
 </details>
 
-Otherwise, the installer is atomic and idempotent and will auto setup everything with one command for the following:
+The Python installer supports these distros. You'll need Python 3.10+, `uv`, and root access or `sudo`.
 
 - **Arch**
 
@@ -153,114 +151,28 @@ Otherwise, the installer is atomic and idempotent and will auto setup everything
 - **Gentoo**
 - **Alpine**
 
-Clone and run:
+Run from the repo.
 
 ```bash
-bash ./package/install
+uv run --isolated --locked --no-dev --python /usr/bin/python3 python -m thyx install
 ```
 
-For non interactive installs, pass `--yes`.
+The installer asks for confirmation. Pass `--yes` to skip the prompt.
+If you use Just, `just i` runs the installer.
 
-```bash
-bash ./package/install --yes
-```
+It installs missing packages from the [Python dependency map](./thyx/install/dependencies.py), puts the theme in `/usr/local/share/osyx/thyx/`, and creates the SDDM theme link and `/usr/local/bin/thyx`. It gives the installing user access to edit presets and switch between them. Your session stays open.
 
-The installer is local, explicit, and idempotent. It validates the theme tree, installs missing runtime packages, checks required commands, stages the install atomically, writes the SDDM theme selection, and keeps the current session alive.
-
-During setup, it prints the exact plan, asks for confirmation and `sudo`, installs end to end, and logs the run.
-
-If you use another distro, have a look at the generic [package contract](/package/data/deps.generic) and map it through your package manager. The same install can be done manually by following the same steps of:
-
-<details>
-<summary><strong>What the installer does</strong></summary>
-
-<br/>
-
-It runs in this order.
-
-1. finds the Thyx repo from the script path or current directory
-2. detects the distro
-3. selects the matching package manifest from [dependency map](./package/data/deps.map)
-4. installs missing runtime packages from the selected manifest
-5. verifies required shell commands, the SDDM greeter, runtime packages, and `fc-cache` when bundled fonts exist
-6. prints the install plan
-7. asks for confirmation and `sudo`
-8. removes the previous fixed stage path at `/usr/share/sddm/themes/.thyx.stage` if exists
-9. removes the previous fixed rollback path at `/usr/share/sddm/themes/.thyx.previous` if exists
-10. creates a fresh stage directory at `/usr/share/sddm/themes/.thyx.stage`
-11. copies the repo into the stage directory
-12. removes dev artifacts from the staged install:
-    - `.git/`
-    - `.github/`
-    - `fonts/` ---> installed system wide
-    - `.qmllint.ini`
-    - ...
-
-13. validates the staged theme before activation
-14. moves an existing `/usr/share/sddm/themes/thyx` to `/usr/share/sddm/themes/.thyx.previous` during activation
-15. moves `/usr/share/sddm/themes/.thyx.stage` into `/usr/share/sddm/themes/thyx`
-16. validates the activated theme
-17. restores `/usr/share/sddm/themes/.thyx.previous` if activation or validation fails
-18. removes `/usr/share/sddm/themes/.thyx.previous` after a successful activation
-19. installs bundled fonts into `/usr/local/share/fonts/thyx`
-20. refreshes the font cache
-21. backs up `/etc/sddm.conf` once to `/etc/sddm.conf.thyx-back` when an existing config is present
-22. writes `Current=thyx` under `[Theme]` in `/etc/sddm.conf`
-23. enables SDDM when `systemctl` exists
-24. verifies the installed theme, selected SDDM theme, metadata, config file, and fonts
-25. prints a safe greeter test command
-26. logs everything to `~/.cache/thyx/thyx-install-*.log`
-
-After installation, the theme is at `/usr/share/sddm/themes/thyx`. This is where SDDM loads it from, and where you can configure/theme it.
-
-</details>
+If your distro isn’t listed, the theme needs the Qt 6 SDDM greeter, Fontconfig, and the Qt Quick, Multimedia, Graphical Effects, and SVG modules.
 
 ## Uninstallation
 
-It comes off as clean as if… **it never got in.**
-
-Ships with a first-class [uninstall](/package/uninstall) script so you don’t brick your login screen or get left hanging.
-
-It logs everything and prints a plan before proceeding.
-
-Run it from the repo.
-
 ```bash
-./package/uninstall
+thyx uninstall
 ```
 
-For non-interactive uninstall:
+Pass `--yes` for non-interactive removal.
 
-```bash
-./package/uninstall --yes
-```
-
-<details>
-<summary><strong>What the uninstaller does</strong></summary>
-
-<br/>
-
-It runs in this order.
-
-- validates the repo tree
-- verifies required uninstall commands
-- prints a plan before touching anything
-- asks for confirmation and sudo
-- restores `/etc/sddm.conf` from `/etc/sddm.conf.thyx-back` when that backup exists
-- otherwise removes `Current=thyx` from `/etc/sddm.conf`
-- removes:
-  - `/usr/share/sddm/themes/thyx`
-  - `/usr/share/sddm/themes/.thyx.stage`
-  - `/usr/share/sddm/themes/.thyx.previous`
-  - `/usr/local/share/fonts/thyx`
-
-- refreshes font cache when fonts were removed
-- verifies that Thyx files are gone
-- verifies that `/etc/sddm.conf` no longer selects `thyx`
-- never restarts SDDM automatically
-- logs everything to `~/.cache/thyx/thyx-uninstall-*.log`
-
-</details>
+This restores the previous theme if Thyx is still selected. It removes the command link, the SDDM symlink, Thyx's Fontconfig link if present, and **everything in `/usr/local/share/osyx/thyx/`**, including custom presets there. It leaves other fonts and installed packages alone.
 
 When you’re ready to apply changes, restart SDDM:
 
@@ -278,10 +190,10 @@ Or reboot.
 You can safely test edits using the preview command so you don’t get locked out and have to [recover](./docs/guide.md#recovery-protocol) via TTY.
 
 ```bash
-bash ./package/preview
+thyx preview
 ```
 
-Runs the SDDM greeter in test mode. Your session is untouched.
+This opens the installed theme with its selected preset. Use `just p` to preview the checkout and its local `metadata.desktop`.
 
 Close the window when done (your compositor’s normal close shortcut, for example `Super+Q` on Hyprland).
 
@@ -289,36 +201,32 @@ Close the window when done (your compositor’s normal close shortcut, for examp
 
 ### Switching presets
 
-In `/usr/share/sddm/themes/thyx/metadata.desktop`, set `ConfigFile` to the preset you want.
-
-```ini
-ConfigFile=presets/malachite.conf
-```
-
-When satisfied, restart SDDM
-
 ```bash
-sudo systemctl restart sddm
+thyx pick
+thyx pick malachite
 ```
 
-Or reboot to take effect.
+`thyx pick` opens on the active preset. Browse the palette cards with the arrows or mouse, press Enter to apply, or press Esc to close. The picker uses OSYX colors when its TUI theme file is available and your terminal colors otherwise.
+
+Pass a preset name to switch directly. Both commands update `ConfigFile` in the installed `metadata.desktop` without `sudo`. Changes take effect when the greeter next launches. Use `thyx preview` to see the new preset right away.
 
 ### Creating your own
 
-You can create a custom preset by duplicating an existing preset and modifying it.
-
 ```bash
-cp presets/gilded.conf presets/my-custom.conf
+cd /usr/local/share/osyx/thyx/presets
+cp gilded.conf my-custom.conf
 ```
 
-Edit `presets/my-custom.conf` and set `ConfigFile=presets/my-custom.conf` in `metadata.desktop`.
+Edit `my-custom.conf`. The picker finds it the next time it opens. Keep the file readable by SDDM. Reinstall preserves custom preset files and the active selection.
 
 > [!TIP]
 > You can wire a shell function or keybinds to switch presets instantly. I personally use `Alt + R` to rotate the login with matching [desktop](https://github.com/rccyx/osyx) themes.
 
 ## Fonts
 
-Ships with **Plus Jakarta Sans**, and the installer installs it system wide for SDDM.
+The installer asks Fontconfig for **Plus Jakarta Sans** as the `sddm` user. If SDDM can read an existing copy, including one installed by OSYX, Thyx uses it in place.
+
+Otherwise, Thyx installs the bundled fonts in `/usr/local/share/osyx/thyx/fonts/` and links `/etc/fonts/conf.d/50-thyx.conf` to the theme's `fonts.conf`.
 
 The `Font` setting in the active preset must match the font family name exactly as your system registers it.
 
@@ -333,7 +241,7 @@ If you’ve installed additional fonts on your system, you can instruct the gree
 To see all available font families:
 
 ```bash
-fc-list -f "%{family}\n" | sort -u
+sudo -H -u sddm fc-list -f "%{family}\n" | sort -u
 ```
 
 Then replace the `Font` value with the exact family name.
@@ -342,12 +250,6 @@ For example, if you have `Inter` already installed:
 
 ```ini
 Font="Inter"
-```
-
-After changing fonts, rebuild the font cache:
-
-```bash
-sudo fc-cache -f -v
 ```
 
 ### Basic settings
