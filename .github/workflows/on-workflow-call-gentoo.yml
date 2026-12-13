@@ -1,0 +1,25 @@
+name: gentoo-smoke
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  gentoo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: build gentoo test root
+        run: docker build -f .github/scripts/gentoo.Dockerfile -t thyx-gentoo .
+
+      - name: smoke
+        run: >-
+          docker run --rm -v "$PWD:/work:ro" -w /work
+          thyx-gentoo python3 .github/scripts/smoke.py

@@ -1,4 +1,4 @@
-name: qml-format
+name: format
 
 on:
   workflow_call:
@@ -9,6 +9,7 @@ permissions:
 jobs:
   format:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
 
     container:
       image: debian:trixie
@@ -22,10 +23,12 @@ jobs:
 
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: base runner
         uses: ./.github/actions/base-runner
 
       - name: format check
-        run: just f
+        run: just format-check

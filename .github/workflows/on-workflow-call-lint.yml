@@ -1,4 +1,4 @@
-name: qml-lint
+name: lint
 
 on:
   workflow_call:
@@ -9,6 +9,7 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
 
     container:
       image: debian:trixie
@@ -22,10 +23,19 @@ jobs:
 
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: base runner
         uses: ./.github/actions/base-runner
+
+      - name: install QML imports
+        run: >-
+          apt-get install -y --no-install-recommends sddm
+          qml6-module-qtquick qml6-module-qtquick-controls
+          qml6-module-qtquick-layouts qml6-module-qtquick-window
+          qml6-module-qtmultimedia qml6-module-qt5compat-graphicaleffects
 
       - name: lint
         run: just l

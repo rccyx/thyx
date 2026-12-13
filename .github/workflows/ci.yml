@@ -2,46 +2,39 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+    paths-ignore: &docs
+      - "**.md"
+      - "**.mdx"
+      - "docs/**"
+      - "assets/**"
+      - LICENSE
   pull_request:
+    paths-ignore: *docs
+  workflow_dispatch:
 
 concurrency:
   group: CI-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
-  changes:
-    uses: ./.github/workflows/on-workflow-call-check-changes.yml
-
-  shellcheck:
-    needs: changes
-    if: needs.changes.outputs.non_docs == 'true'
-    uses: ./.github/workflows/on-workflow-call-shell-check.yml
-
   format:
-    needs: changes
-    if: needs.changes.outputs.non_docs == 'true'
     uses: ./.github/workflows/on-workflow-call-format.yml
 
   lint:
-    needs: changes
-    if: needs.changes.outputs.non_docs == 'true'
     uses: ./.github/workflows/on-workflow-call-lint.yml
 
   nix-smoke:
-    needs:
-      - shellcheck
-      - format
-      - lint
+    needs: [format, lint]
     uses: ./.github/workflows/on-workflow-call-nix.yml
 
   distro-smoke:
-    needs:
-      - shellcheck
-      - format
-      - lint
+    needs: [format, lint]
     uses: ./.github/workflows/on-workflow-call-distro-smoke.yml
+
+  gentoo:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/on-workflow-call-gentoo.yml

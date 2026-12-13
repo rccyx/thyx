@@ -1,6 +1,5 @@
 name: base runner
-
-description: install the fixed thyx ci toolchain
+description: install the Thyx CI toolchain
 
 runs:
   using: composite
@@ -9,35 +8,12 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-
         apt-get update
-        apt-get install -y --no-install-recommends \
-          ca-certificates \
-          bash \
-          git \
-          just \
-          python3 \
-          shellcheck \
-          qt6-declarative-dev-tools \
-          qt6-qmllint-plugins
-        rm -rf /var/lib/apt/lists/*
+        apt-get install -y --no-install-recommends just python3 \
+          qt6-declarative-dev-tools qt6-qmllint-plugins qt6-qmltooling-plugins
+        echo /usr/lib/qt6/bin >> "$GITHUB_PATH"
 
-        for tool in qmlformat qmllint; do
-          path="$(command -v "${tool}" 2>/dev/null || true)"
-
-          if [ -z "${path}" ]; then
-            path="$(find /usr -type f -path '*/qt6/bin/*' -name "${tool}" -print -quit)"
-          fi
-
-          if [ -z "${path}" ]; then
-            echo "${tool} not found" >&2
-            exit 1
-          fi
-
-          ln -sf "${path}" "/usr/local/bin/${tool}"
-        done
-
-        command -v qmlformat >/dev/null
-        command -v qmllint >/dev/null
-        command -v shellcheck >/dev/null
-        command -v just >/dev/null
+    - name: install uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.8.11"

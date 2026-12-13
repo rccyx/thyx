@@ -1,27 +1,32 @@
-alias fc := format-check
-alias s := shell
+python_sources := "thyx .github/scripts"
+python_tools := "uv run --locked"
 
-f:
-	bash -c 'find src -name "*.qml" -exec qmlformat -i {} +'
+alias f := format
+alias fc := format-check
+alias l := lint
+alias i := install
+alias u := uninstall
+alias p := preview
+
+format:
+    qmlformat -i src/*.qml
+    {{python_tools}} ruff format {{python_sources}}
 
 @format-check:
-	bash -c '\
-		find src -name "*.qml" -print0 \
-		| xargs -0 qmlformat -i && \
-		git diff --exit-code -- src \
-	'
+    for file in src/*.qml; do qmlformat "$file" | diff -u "$file" - || exit 1; done
+    {{python_tools}} ruff format --check {{python_sources}}
 
-l:
-	find src -name "*.qml" -exec qmllint {} +
+lint:
+    qmllint --max-warnings 0 src/*.qml
+    {{python_tools}} ruff check {{python_sources}}
+    {{python_tools}} mypy {{python_sources}}
+    {{python_tools}} pylint --recursive=y {{python_sources}}
 
-@p:
-	bash ./package/preview
+@install:
+    uv run --isolated --locked --no-dev --python /usr/bin/python3 python -m thyx install
 
-@i:
-	bash ./package/install
+@uninstall:
+    thyx uninstall
 
-@u:
-	bash ./package/uninstall
-
-@shell:
-	shellcheck -x ./package/install ./package/uninstall
+@preview:
+    {{python_tools}} --no-dev python -m thyx preview
