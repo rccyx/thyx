@@ -14,7 +14,7 @@ Or is it visual changes like users dropdown menu, hide/show password toggles, an
 
 ## Debugging
 
-So did the installer/uninstaller fail? Any logs? What does `~/.cache/thyx/*.log` say?
+So did the installer/uninstaller fail? What did it print?
 
 Did SDDM already work before installing this? Does it still work with another theme?
 
@@ -51,7 +51,7 @@ grep -RIn '^[[:space:]]*Current[[:space:]]*=' \
 
 ```bash
 test -d /usr/share/sddm/themes/thyx && echo "thyx directory exists"
-test -f /usr/share/sddm/themes/thyx/Main.qml && echo "Main.qml exists"
+test -f /usr/share/sddm/themes/thyx/src/Main.qml && echo "Main.qml exists"
 test -f /usr/share/sddm/themes/thyx/metadata.desktop && echo "metadata.desktop exists"
 ```
 
@@ -64,7 +64,7 @@ Does preview work, but the real login screen fails?
 What the logs show for the preview?
 
 ```bash
-./scripts/preview
+thyx preview
 ```
 
 ```bash
