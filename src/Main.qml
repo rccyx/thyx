@@ -1,141 +1,118 @@
-// qmllint disable unqualified
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Controls 2.15
-
-import "components/clock"
-import "components/inputs"
-import "components/buttons"
-import "layouts"
-import "layouts/effects"
-import "ui"
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import SddmComponents 2.0 as SDDM
 
 Pane {
     id: root
-    height: Screen.height
+
     width: Screen.width
+    height: Screen.height
     padding: 0
-
-    readonly property var cfg: (typeof config !== "undefined" && config) ? config : ({})
-    readonly property string formPos: String(cfg.FormPosition || "center")
-    readonly property int animationDuration: {
-        const value = Number(cfg.AnimationDuration);
-
-        if (isNaN(value) || value < 0)
-            return 80;
-
-        return Math.round(value);
-    }
-    readonly property int animationEasing: {
-        switch (String(cfg.AnimationEasing || "OutQuart")) {
-        case "OutCubic":
-            return Easing.OutCubic;
-        case "OutBack":
-            return Easing.OutBack;
-        case "OutQuart":
-        default:
-            return Easing.OutQuart;
-        }
-    }
-
+    focus: true
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
 
-    background: Rectangle {
-        color: "#000000"
+    // SDDM injects these names into the greeter's context.
+    // qmllint disable unqualified
+    readonly property var settings: config
+    readonly property var greeter: sddm
+    readonly property var users: userModel
+    readonly property var sessions: sessionModel
+    // qmllint enable unqualified
+
+    Theme {
+        id: styling
+        settings: root.settings
+        baseFont: root.font
+        height: root.height
     }
 
     font {
-        family: cfg.Font || font.family
-        pointSize: (cfg.FontSize !== "" && typeof cfg.FontSize !== "undefined") ? parseInt(cfg.FontSize) : (parseInt(height / 80) || 13)
+        family: root.settings.Font || "Sans Serif"
+        pointSize: parseInt(root.settings.FontSize) || Math.floor(root.height / 80) || 13
         weight: Font.Medium
     }
 
-    focus: true
+    background: Background {
+        theme: styling
+    }
 
-    Item {
-        id: fxVisual
+    SDDM.TextConstants {
+        id: labels
+    }
+
+    MouseArea {
         anchors.fill: parent
+        onClicked: forceActiveFocus()
+    }
 
-        Background {
-            id: bg
-            config: root.cfg
-            fallbackColor: "#000000"
+    ColumnLayout {
+        width: parent.width * 0.4
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        x: {
+            if (root.settings.FormPosition === "left")
+                return 0;
+            if (root.settings.FormPosition === "right")
+                return parent.width - width;
+            return (parent.width - width) / 2;
         }
 
-        BlurEffect {
-            id: blurOverlay
-            sourceItem: bg.imageItem
-            config: root.cfg
+        Clock {
+            theme: styling
         }
 
-        ColumnLayout {
-            id: form
-            z: 1
+        Item {
+            Layout.preferredHeight: root.font.pointSize
+        }
 
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            y: parent.height * 0.003
+        LoginForm {
+            theme: styling
+            userList: root.users
+            usernameLabel: labels.userName
+            passwordLabel: labels.password
+            loginLabel: labels.login
+            session: environment.currentIndex
+            onLoginRequested: (username, password, session) => root.greeter.login(username, password, session)
+        }
 
-            width: parent.width * UiTokens.form_width_ratio
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredHeight: root.height / 8
+            Layout.maximumHeight: Layout.preferredHeight
+            spacing: root.font.pointSize * 5
 
-            x: {
-                if (root.formPos === "left")
-                    return 0;
-                if (root.formPos === "right")
-                    return parent.width - width;
-                return (parent.width - width) / 2;
+            SystemButton {
+                theme: styling
+                icon: "../icons/shutdown.svg"
+                text: labels.shutdown
+                onActivated: root.greeter.powerOff()
             }
 
-            Clock {
-                rootItem: root
-                config: root.cfg
+            SystemButton {
+                theme: styling
+                icon: "../icons/restart.svg"
+                text: "Restart"
+                onActivated: root.greeter.reboot()
             }
 
-            Item {
-                Layout.preferredHeight: root.font.pointSize
-            }
-
-            Column {
-                id: inputContainer
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredHeight: -1
-                Layout.leftMargin: 0
-                Layout.fillWidth: true
-                spacing: UiTokens.spacing_xs
-
-                UsernameInput {
-                    id: usernameInput
-                    nextDown: passwordInput.input
-                }
-
-                PasswordField {
-                    id: passwordInput
-                    nextDown: loginButton.authenticateBtn
-                }
-
-                LoginButton {
-                    id: loginButton
-                    usernameField: usernameInput.input
-                    passwordField: passwordInput.input
-                    environmentIndex: environmentButton.currentIndex
-                }
-            }
-
-            SystemButtonsLayout {}
-
-            Item {
-                Layout.preferredHeight: root.font.pointSize * UiTokens.field_width_ratio
-            }
-
-            EnvironmentButton {
-                id: environmentButton
+            SystemButton {
+                theme: styling
+                icon: "../icons/sleep.svg"
+                text: "Sleep"
+                onActivated: root.greeter.suspend()
             }
         }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: parent.forceActiveFocus()
+        Item {
+            Layout.preferredHeight: root.font.pointSize / 2
+        }
+
+        EnvironmentButton {
+            id: environment
+            theme: styling
+            sessionList: root.sessions
         }
     }
 }
