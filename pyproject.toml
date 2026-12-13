@@ -1,0 +1,50 @@
+[project]
+name = "thyx"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = [
+    "rich==14.2.0",
+    "textual==8.2.8",
+    "tomli==2.4.0; python_version < '3.11'",
+]
+
+[dependency-groups]
+dev = ["mypy==1.17.1", "pylint==3.3.8", "ruff==0.12.9"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 83
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["ANN401", "B", "C4", "C90", "E", "F", "I", "PLE", "PLR0912", "PLR0913", "PLR0915", "UP"]
+ignore = ["UP045"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-args = 2
+max-branches = 8
+max-statements = 40
+
+[tool.mypy]
+strict = true
+explicit_package_bases = true
+disallow_any_explicit = true
+disallow_any_expr = true
+disallow_any_unimported = true
+warn_unreachable = true
+enable_error_code = ["exhaustive-match", "ignore-without-code", "possibly-undefined", "redundant-expr"]
+
+
+[tool.pylint.main]
+disable = ["all"]
+enable = ["fatal", "import-error", "cyclic-import", "too-many-lines"]
+score = false
+persistent = false
+
+[tool.pylint.format]
+max-module-lines = 350
