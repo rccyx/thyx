@@ -61,13 +61,7 @@ This QML code executes inside the SDDM greeter environment. It needs system-read
 
 ## Where the theme installs and what it needs
 
-Installed here:
-
-```bash
-/usr/share/sddm/themes/thyx
-```
-
-SDDM themes must be in `/usr/share/sddm/themes` because SDDM is a system service. It starts up before any user session exists, so it reads files exclusively from system-wide folders.
+The Python installer puts the theme in `/usr/local/share/osyx/thyx/`. SDDM opens it through the symlink at `/usr/share/sddm/themes/thyx`.
 
 To run it, you need SDDM, the SDDM greeter binary, Qt/QML runtime modules, the font you chose to use, a link in the QML to the icons you use, and a link to the background image.
 
@@ -130,7 +124,7 @@ Current=thyx
 
 Whatever name you put after `Current=` has to match an actual theme folder inside `/usr/share/sddm/themes`.
 
-The installer script writes your chosen theme directly to `/etc/sddm.conf`. If that file is already there, the installer makes one stable backup at `/etc/sddm.conf.thyx-back`. Repeated installations overwrite that exact backup file to keep your system clean of timestamped backups.
+The installer sets `Current=thyx` in `/etc/sddm.conf`. It keeps a copy of the previous configuration in `/usr/local/share/osyx/thyx/sddm.conf.backup` when there's a previous configuration to restore.
 
 Check your current theme setup:
 
@@ -146,101 +140,27 @@ ls -1 /usr/share/sddm/themes
 
 ## What the installer does
 
-Run the installer from the root of the repository:
+Run `uv run --isolated --locked --no-dev --python /usr/bin/python3 python -m thyx install` from the repo with Python 3.10 or newer and `uv`. Pass `--yes` to skip confirmation. The installer uses `sudo` unless you're already root.
+
+It checks the metadata and selected preset, installs missing runtime packages, and checks for the greeter. It stages the theme before replacing the installed files. It enables `sddm.service` when `systemctl` is available and leaves the active session running.
+
+Run `thyx pick` to browse installed presets or `thyx pick malachite` to switch directly. The installer gives your account write access to the presets and selection directory. `thyx preview` opens the selected preset in the greeter's test mode and detects Wayland or X11. Use `just p` to preview the checkout.
+
+## Fonts
+
+Fonts installed for your desktop user may be invisible to the greeter. Check what SDDM sees with
 
 ```bash
-./package/install
+sudo -H -u sddm fc-list "Plus Jakarta Sans" file
 ```
 
-It will ask you to confirm the plan it just laid out.
-
-Run it without prompts (auto accept):
-
-```bash
-./package/install --yes
-```
-
-The script automates the entire deployment:
-
-- Locates the repository and creates a local log file.
-- Validates the configuration metadata and QML files.
-- Detects your Linux distribution and installs any missing runtime packages.
-- Creates a staging path at `/usr/share/sddm/themes/.thyx.stage`.
-- Uses rsync to copy the repository into the staging directory and strips out development files (`.git/`, `.github/`, `justfile`, etc.).
-- Moves any existing installation to `/usr/share/sddm/themes/.thyx.previous` for safekeeping.
-- Deploys the staged theme to the final `/usr/share/sddm/themes/thyx` path.
-- Installs the bundled fonts and rebuilds your system font cache.
-- Writes the theme name to `/etc/sddm.conf` and enables the systemd `sddm.service`.
-- Outputs a safe preview command for you to test.
-
-The atuo setup requires sudo rights because it writes to system paths.
-
-## File surface during install
-
-| path                                           | purpose                                   |
-| ---------------------------------------------- | ----------------------------------------- |
-| `/usr/share/sddm/themes/thyx`                  | Active SDDM theme folder                  |
-| `/usr/share/sddm/themes/thyx/metadata.desktop` | Configuration metadata for SDDM           |
-| `/usr/share/sddm/themes/thyx/presets/`        | Theme configuration files                 |
-| `/usr/share/sddm/themes/thyx/src/Main.qml`     | Core QML interface code                   |
-| `/usr/share/sddm/themes/.thyx.stage`           | Temporary staging area for installs       |
-| `/usr/share/sddm/themes/.thyx.previous`        | Temporary fallback folder during upgrades |
-| `/usr/local/share/fonts/thyx`                  | Bundled system fonts for the login screen |
-| `/etc/sddm.conf`                               | Main SDDM configuration file              |
-| `/etc/sddm.conf.thyx-back`                     | Stable backup of your original config     |
-| `~/.cache/thyx/thyx-install-*.log`             | Detailed installation logs                |
-| `~/.cache/thyx/thyx-uninstall-*.log`           | Detailed uninstallation logs              |
-
-## Why fonts are installed system wide
-
-Your login screen fires up before your user session starts. SDDM lacks access to your local desktop font configuration, shell environment, or user font cache.
-
-The installer places the bundled fonts directly into this system folder:
-
-```bash
-/usr/local/share/fonts/thyx
-```
-
-Under `thyx` so when you [uninstall](#uninstall-the-theme), it won't leave heavy fonts in your system or pollute the rest.
-
-It rebuilds your system font cache immediately after:
-
-```bash
-fc-cache -f
-```
-
-Check your installed font files:
-
-```bash
-ls -la /usr/local/share/fonts/thyx
-```
-
-Verify them in your system font cache:
-
-```bash
-fc-list | grep -i "Plus Jakarta Sans" || true
-fc-list | grep -i "Inter" || true
-```
-
-The family name you write in your QML files has to match the exact family name that `fc-list` outputs.
+Thyx reuses any readable copy of Plus Jakarta Sans outside its own directory. Otherwise it copies the bundled fonts into `/usr/local/share/osyx/thyx/fonts/` and registers that directory through a symlink at `/etc/fonts/conf.d/50-thyx.conf`. It refreshes the cache for that directory and checks that SDDM can see the font.
 
 ## Uninstall the theme
 
-Run the uninstaller:
+Run `thyx uninstall`. Pass `--yes` to skip confirmation.
 
-```bash
-./package/uninstall
-```
-
-Run a silent uninstall without prompts:
-
-```bash
-./package/uninstall --yes
-```
-
-The uninstaller restores `/etc/sddm.conf.thyx-back` if that backup file exists on your disk. Without a backup, it simply deletes the `Current=thyx` line from `/etc/sddm.conf`.
-
-Also wipes the theme directories, removes the bundled fonts, and updates the font cache.
+If Thyx is still selected, the uninstaller restores the previous theme or removes the selection. It removes the entire `/usr/local/share/osyx/thyx/` directory, including any custom presets inside it. It removes the command, SDDM, and Fontconfig links owned by Thyx. Other OSYX files and system fonts stay in place.
 
 ## Recovery protocol
 
@@ -271,7 +191,7 @@ Pick a working theme from the list. The default fallback is usually `breeze`.
 If you have a backup of your original config, restore it:
 
 ```bash
-sudo test -f /etc/sddm.conf.thyx-back && sudo cp /etc/sddm.conf.thyx-back /etc/sddm.conf
+sudo cp /usr/local/share/osyx/thyx/sddm.conf.backup /etc/sddm.conf
 ```
 
 ### 4. Or set SDDM to a fallback theme manually
@@ -320,22 +240,10 @@ sudo systemctl enable --now gdm3
 
 ## Log and debug commands
 
-If something fails, just view your last 200 lines of installation logs:
-
-```bash
-tail -200 "$(ls -1t ~/.cache/thyx/thyx-install-*.log | head -n 1)"
-```
-
-View your last 200 lines of uninstall logs:
-
-```bash
-tail -200 "$(ls -1t ~/.cache/thyx/thyx-uninstall-*.log | head -n 1)"
-```
-
 List your installed theme files:
 
 ```bash
-find /usr/share/sddm/themes/thyx -maxdepth 3 -type f | sort
+find /usr/local/share/osyx/thyx -maxdepth 3 -type f | sort
 ```
 
 Check the running status of SDDM:
