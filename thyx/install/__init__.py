@@ -17,7 +17,7 @@ SOURCE = Path(__file__).resolve().parents[2]
 ROOT = Path("/usr/local/share/osyx/thyx")
 _COMMAND = Path("/usr/local/bin/thyx")
 _THEME = Path("/usr/share/sddm/themes/thyx")
-_FONTCONFIG = Path("/etc/fonts/conf.d/50-thyx.conf")
+_FONTS = Path("/usr/share/fonts/osyx/thyx")
 _FAMILY = "Plus Jakarta Sans"
 _LAUNCHER = """#!/usr/bin/python3 -IB
 import sys
@@ -37,13 +37,13 @@ def install() -> None:
     metadata.validate(SOURCE)
     _check_root()
     dependencies.install()
-    bundle = all(path.is_relative_to(ROOT.resolve()) for path in _fonts())
+    bundle = all(path.is_relative_to(_FONTS.resolve()) for path in _fonts())
     ROOT.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=ROOT.parent) as work, ExitStack() as rollback:
         stage = Path(work) / "theme"
         previous = Path(work) / "previous"
         console.phase("Stage theme")
-        _stage(stage, bundle)
+        _stage(stage)
         _install_picker(stage)
         metadata.validate(stage)
         if ROOT.exists():
@@ -56,14 +56,14 @@ def install() -> None:
         _link(_THEME, rollback)
         _link(_COMMAND, rollback)
         if bundle:
-            _link(_FONTCONFIG, rollback)
-            subprocess.run(["fc-cache", "-f", ROOT / "fonts"], check=True)
+            _install_fonts(rollback)
+            subprocess.run(["fc-cache", "-f", _FONTS], check=True)
             if not _fonts():
                 raise ValueError(f"SDDM can't find {_FAMILY}")
         sddm.select()
         rollback.pop_all()
         if not bundle:
-            _unlink(_FONTCONFIG)
+            _remove_fonts()
 
     if shutil.which("systemctl"):
         if subprocess.run(["systemctl", "enable", "sddm.service"]).returncode:
@@ -76,7 +76,7 @@ def uninstall() -> None:
     console.phase("Restore SDDM settings and remove THYX")
     if ROOT.exists():
         sddm.restore_selection(ROOT)
-    _unlink(_FONTCONFIG)
+    _remove_fonts()
     _unlink(_THEME)
     _unlink(_COMMAND)
     if ROOT.exists():
@@ -94,9 +94,7 @@ def _check_root() -> None:
 def _target(link: Path) -> Path:
     if link == _THEME:
         return ROOT
-    if link == _COMMAND:
-        return ROOT / "bin/thyx"
-    return ROOT / "fonts.conf"
+    return ROOT / "bin/thyx"
 
 
 def _link(link: Path, rollback: ExitStack) -> None:
@@ -111,6 +109,28 @@ def _link(link: Path, rollback: ExitStack) -> None:
 def _unlink(link: Path) -> None:
     if link.is_symlink() and link.readlink() == _target(link):
         link.unlink()
+
+
+def _install_fonts(rollback: ExitStack) -> None:
+    if _FONTS.is_symlink():
+        raise FileExistsError(f"Refusing to follow {_FONTS}")
+    fresh = not _FONTS.exists()
+    _FONTS.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        SOURCE / "fonts",
+        _FONTS,
+        copy_function=shutil.copyfile,
+        dirs_exist_ok=True,
+    )
+    if fresh:
+        rollback.callback(shutil.rmtree, _FONTS, True)
+
+
+def _remove_fonts() -> None:
+    if _FONTS.is_symlink() or not _FONTS.is_dir():
+        return
+    shutil.rmtree(_FONTS)
+    subprocess.run(["fc-cache", "-f"], check=True)
 
 
 def _fonts() -> set[Path]:
@@ -140,14 +160,9 @@ def _as_sddm(command: list[str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _stage(stage: Path, bundle: bool) -> None:
+def _stage(stage: Path) -> None:
     stage.mkdir()
     folders = ["src", "presets", "icons", "backgrounds"]
-    if bundle:
-        folders.append("fonts")
-        (stage / "fonts.conf").write_text(
-            f"<fontconfig><dir>{ROOT}/fonts</dir></fontconfig>\n"
-        )
     for folder in folders:
         for source in (SOURCE / folder).rglob("*"):
             if source.is_file() and source.suffix != ".md":
