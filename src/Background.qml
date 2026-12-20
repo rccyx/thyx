@@ -15,6 +15,8 @@ Rectangle {
         const amount = backdrop.theme.settings.Blur === "" ? 0.4 : Number(backdrop.theme.settings.Blur);
         return isNaN(amount) ? 0.4 : Math.max(0, Math.min(1, amount));
     }
+    readonly property real blurRadius: backdrop.blur * 64
+    readonly property int bleed: Math.ceil(blurRadius * 2)
 
     Image {
         id: wallpaper
@@ -39,11 +41,17 @@ Rectangle {
         source: backdrop.video ? backdrop.media : ""
     }
 
-    FastBlur {
+    Item {
         anchors.fill: parent
-        source: wallpaper
-        visible: backdrop.blur > 0
-        radius: backdrop.blur * 64
-        transparentBorder: true
+        clip: true
+        visible: backdrop.blur > 0 && !backdrop.video
+
+        FastBlur {
+            anchors.fill: parent
+            anchors.margins: -backdrop.bleed
+            source: wallpaper
+            radius: backdrop.blurRadius
+            transparentBorder: false
+        }
     }
 }
