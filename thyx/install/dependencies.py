@@ -135,9 +135,10 @@ def greeter() -> str:
 
 def install() -> None:
     release = platform.freedesktop_os_release()
-    name = _manager(release["ID"])
+    distro = _resolve_id(release)
+    name = _manager(distro)
     manager = _MANAGERS[name]
-    packages = _debian_packages(release) if name == "apt-get" else manager.packages
+    packages = _debian_packages(release, distro) if name == "apt-get" else manager.packages
     missing = [package for package in packages if not _installed(manager, package)]
     if missing:
         console.phase(f"Install missing packages with {name}")
@@ -154,6 +155,16 @@ def install() -> None:
     greeter()
 
 
+def _resolve_id(release: dict[str, str]) -> str:
+    distro = release.get("ID", "")
+    if distro in _DISTROS or distro == "nixos":
+        return distro
+    for candidate in release.get("ID_LIKE", "").split():
+        if candidate in _DISTROS or candidate == "nixos":
+            return candidate
+    return distro
+
+
 def _manager(distro: str) -> str:
     if distro == "nixos":
         raise ValueError("Use the Thyx NixOS module")
@@ -168,16 +179,24 @@ def _manager(distro: str) -> str:
     raise ValueError(f"Unsupported Linux distribution {distro}")
 
 
-def _debian_packages(release: dict[str, str]) -> tuple[str, ...]:
-    distro = release["ID"]
+def _debian_packages(release: dict[str, str], distro: str) -> tuple[str, ...]:
     version = release.get("VERSION_ID", "")
     codename = release.get("VERSION_CODENAME", "")
+    debian_codename = release.get("DEBIAN_CODENAME", "")
     major = version.partition(".")[0]
+
     if distro == "debian":
-        old = codename == "bookworm" or (
-            major == "12" and codename not in ("trixie", "forky", "sid")
-        )
-        return _DEB if old else (*_DEB, "qt6-svg-plugins")
+        effective_codename = codename or debian_codename
+        if effective_codename in ("trixie", "forky", "sid"):
+            return (*_DEB, "qt6-svg-plugins")
+        if effective_codename == "bookworm" or major == "12":
+            return _DEB
+        if debian_codename:
+            return _DEB if debian_codename == "bookworm" else (*_DEB, "qt6-svg-plugins")
+        return _DEB
+
+    if distro not in _APT_RELEASES:
+        return _DEB
 
     release_id = _UBUNTU.get(codename, version) if distro == "ubuntu" else version
     if distro in ("linuxmint", "zorin"):
