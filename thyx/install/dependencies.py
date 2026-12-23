@@ -138,75 +138,112 @@ def install() -> None:
     distro = _resolve_id(release)
     name = _manager(distro)
     manager = _MANAGERS[name]
-    packages = _debian_packages(release, distro) if name == "apt-get" else manager.packages
+    packages = (
+        _debian_packages(release, distro)
+        if name == "apt-get"
+        else manager.packages
+    )
     missing = [package for package in packages if not _installed(manager, package)]
+
     if missing:
         console.phase(f"Install missing packages with {name}")
+
         if manager.refresh:
             subprocess.run(manager.refresh, check=True)
+
         command = (*manager.install, *missing)
+
         if name == "emerge":
             _emerge(command)
         else:
             subprocess.run(command, check=True)
+
         for package in missing:
             if not _installed(manager, package):
                 raise ValueError(f"{name} did not install {package}")
+
     greeter()
 
 
 def _resolve_id(release: dict[str, str]) -> str:
     distro = release.get("ID", "")
+
     if distro in _DISTROS or distro == "nixos":
         return distro
+
     for candidate in release.get("ID_LIKE", "").split():
         if candidate in _DISTROS or candidate == "nixos":
             return candidate
+
     return distro
 
 
 def _manager(distro: str) -> str:
     if distro == "nixos":
         raise ValueError("Use the Thyx NixOS module")
+
     known = _DISTROS.get(distro)
+
     if known is not None:
         if shutil.which(known) is None:
             raise FileNotFoundError(f"{known} missing from PATH on {distro}")
         return known
+
     for name in _MANAGERS:
         if name != "apt-get" and shutil.which(name) is not None:
             return name
+
     raise ValueError(f"Unsupported Linux distribution {distro}")
 
 
 def _debian_packages(release: dict[str, str], distro: str) -> tuple[str, ...]:
-    version = release.get("VERSION_ID", "")
-    codename = release.get("VERSION_CODENAME", "")
-    debian_codename = release.get("DEBIAN_CODENAME", "")
-    major = version.partition(".")[0]
-
     if distro == "debian":
-        effective_codename = codename or debian_codename
-        if effective_codename in ("trixie", "forky", "sid"):
-            return (*_DEB, "qt6-svg-plugins")
-        if effective_codename == "bookworm" or major == "12":
-            return _DEB
-        if debian_codename:
-            return _DEB if debian_codename == "bookworm" else (*_DEB, "qt6-svg-plugins")
-        return _DEB
+        return _debian_release_packages(release)
 
     if distro not in _APT_RELEASES:
         return _DEB
 
+    return _apt_release_packages(release, distro)
+
+
+def _debian_release_packages(release: dict[str, str]) -> tuple[str, ...]:
+    codename = release.get("VERSION_CODENAME", "")
+    debian_codename = release.get("DEBIAN_CODENAME", "")
+    effective_codename = codename or debian_codename
+    major = release.get("VERSION_ID", "").partition(".")[0]
+
+    if effective_codename in ("trixie", "forky", "sid"):
+        return (*_DEB, "qt6-svg-plugins")
+
+    if effective_codename == "bookworm" or major == "12":
+        return _DEB
+
+    if debian_codename:
+        return (
+            _DEB if debian_codename == "bookworm" else (*_DEB, "qt6-svg-plugins")
+        )
+
+    return _DEB
+
+
+def _apt_release_packages(release: dict[str, str], distro: str) -> tuple[str, ...]:
+    version = release.get("VERSION_ID", "")
+    codename = release.get("VERSION_CODENAME", "")
+    major = version.partition(".")[0]
+
     release_id = _UBUNTU.get(codename, version) if distro == "ubuntu" else version
+
     if distro in ("linuxmint", "zorin"):
         release_id = major
+
     if release_id not in _APT_RELEASES[distro]:
         raise ValueError(
             f"Unsupported {distro} release {version or codename or '(unknown)'}"
         )
+
     if distro == "ubuntu" and release_id == "26.04":
         return (*_DEB, "qt6-svg-plugins")
+
     return _DEB
 
 
@@ -214,8 +251,10 @@ def _installed(manager: _PackageManager, package: str) -> bool:
     probe = subprocess.run(
         [*manager.query, package], capture_output=True, text=True
     )
+
     if probe.returncode == 1:
         return False
+
     try:
         probe.check_returncode()
     except subprocess.CalledProcessError as error:
@@ -223,14 +262,17 @@ def _installed(manager: _PackageManager, package: str) -> bool:
         raise OSError(
             f"Cannot query {package} with {manager.query[0]}: {detail}"
         ) from error
+
     return manager.query[0] != "dpkg-query" or probe.stdout.strip() == "installed"
 
 
 def _emerge(command: _Command) -> None:
     if not Path("/var/db/repos/gentoo").is_dir():
         raise FileNotFoundError("Gentoo Portage tree missing. Run emerge --sync")
+
     directory = Path("/etc/portage/package.use")
     directory.mkdir(parents=True, exist_ok=True)
+
     with NamedTemporaryFile(dir=directory, prefix="thyx-", mode="w") as flags:
         flags.write("\n".join(_GENTOO_USE) + "\n")
         flags.flush()
