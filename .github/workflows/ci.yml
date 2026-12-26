@@ -27,12 +27,15 @@ jobs:
   lint:
     uses: ./.github/workflows/on-workflow-call-lint.yml
 
+  test:
+    uses: ./.github/workflows/on-workflow-call-test.yml
+
   nix-smoke:
-    needs: [format, lint]
+    needs: [format, lint, test]
     uses: ./.github/workflows/on-workflow-call-nix.yml
 
   distro-smoke:
-    needs: [format, lint]
+    needs: [format, lint, test]
     uses: ./.github/workflows/on-workflow-call-distro-smoke.yml
 
   gentoo:

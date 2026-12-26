@@ -4,7 +4,7 @@ import re
 import shutil
 import stat
 from configparser import ConfigParser, Error
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -61,32 +61,28 @@ def _config_home() -> Path:
     return config
 
 
-def _user_presets() -> Path:
-    return _config_home() / "osyx/themes/palettes/login"
-
-
-def _user_backgrounds() -> Path:
-    return _config_home() / "osyx/themes/backgrounds"
+def _user_themes() -> Path:
+    return _config_home() / "osyx/theming/flavors"
 
 
 def catalog(root: Path) -> list[Preset]:
     available: dict[str, Preset] = {}
 
     for path in sorted((root / "presets").glob("*.conf")):
-        preset = _load(path, user=False)
+        preset = _load(path, path.stem)
         if preset is not None:
             available[preset.name] = preset
 
-    for path in sorted(_user_presets().glob("*.conf")):
-        preset = _load(path, user=True)
+    for path in sorted(_user_themes().glob("*/login.conf")):
+        preset = _load(path, path.parent.name)
         if preset is not None:
-            available[preset.name] = preset
+            available[preset.name] = replace(preset, user=True)
 
     return [available[name] for name in sorted(available)]
 
 
-def _load(path: Path, *, user: bool) -> Preset | None:
-    if path.is_symlink() or not path.is_file() or not path.stem.isprintable():
+def _load(path: Path, name: str) -> Preset | None:
+    if path.is_symlink() or not path.is_file() or not name.isprintable():
         return None
 
     try:
@@ -119,10 +115,10 @@ def _load(path: Path, *, user: bool) -> Preset | None:
             colors.append("#" + color[-6:].upper())
 
     return Preset(
-        name=path.stem,
+        name=name,
         colors=tuple(dict.fromkeys(colors, True)),
         source=path,
-        user=user,
+        user=False,
     )
 
 
@@ -151,7 +147,7 @@ def _stage_selection(root: Path, selected: Preset) -> None:
     background = _background(selected.name)
 
     if background is not None:
-        relative = f"selection/backgrounds/{background.name}"
+        relative = f"selection/backgrounds/{selected.name}{background.suffix}"
 
         _write_regular(
             root / relative,
@@ -170,10 +166,10 @@ def _stage_selection(root: Path, selected: Preset) -> None:
 
 
 def _background(name: str) -> Path | None:
-    directory = _user_backgrounds()
+    directory = _user_themes() / name
 
     for extension in _BACKGROUND_EXTENSIONS:
-        path = directory / f"{name}{extension}"
+        path = directory / f"background{extension}"
 
         if path.is_symlink() or not path.is_file():
             continue

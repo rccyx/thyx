@@ -1,9 +1,10 @@
-python_sources := "thyx .github/scripts"
+python_sources := "thyx tests .github/scripts"
 python_tools := "uv run --locked"
 
 alias f := format
 alias fc := format-check
 alias l := lint
+alias t := test
 alias i := install
 alias u := uninstall
 alias p := preview
@@ -21,6 +22,9 @@ lint:
     {{python_tools}} ruff check {{python_sources}}
     {{python_tools}} mypy {{python_sources}}
     {{python_tools}} pylint --recursive=y {{python_sources}}
+
+test:
+    {{python_tools}} python -B -m pytest
 
 @install:
     uv run --isolated --locked --no-dev --python /usr/bin/python3 python -m thyx install

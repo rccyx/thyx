@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["mypy==1.17.1", "pylint==3.3.8", "ruff==0.12.9"]
+dev = ["mypy==1.17.1", "pylint==3.3.8", "pytest==9.2.0", "ruff==0.12.9"]
 
 [tool.uv]
 package = false
@@ -39,6 +39,10 @@ disallow_any_unimported = true
 warn_unreachable = true
 enable_error_code = ["exhaustive-match", "ignore-without-code", "possibly-undefined", "redundant-expr"]
 
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-p", "no:cacheprovider", "--strict-markers", "--strict-config"]
 
 [tool.pylint.main]
 disable = ["all"]
